@@ -133,6 +133,33 @@ section{display:grid;gap:14px}
 .stat .n{font-size:12.5px;color:var(--ink2)}
 .stat b{display:block;font-family:var(--head);font-size:18px;margin-top:2px}
 .stat.neg b{color:var(--warn)}
+.stat .si,.stat .sbar{display:none}
+
+/* kartu pengeluaran & sisa dana: tampilan khusus HP */
+.touch .stats .stat{position:relative;overflow:hidden;border:0;color:#fff;padding:14px 14px 16px;
+  box-shadow:0 14px 24px -14px var(--sh);transition:transform .18s ease,box-shadow .18s ease}
+.touch .stats .stat:active{transform:scale(.97)}
+.touch .stats .stat .n{color:#ffffffe0;font-weight:600;white-space:nowrap}
+.touch .stats .stat b{color:#fff;font-size:clamp(15px,4.6vw,19px);letter-spacing:-.01em}
+.touch .stats .stat.out{background:linear-gradient(135deg,#ff9a56 0%,#f0556a 100%);--sh:#f0556a}
+.touch .stats .stat.rest{background:linear-gradient(135deg,#22c48a 0%,#0e8fa6 100%);--sh:#0e8fa6}
+.touch .stats .stat.rest.neg{background:linear-gradient(135deg,#f0556a 0%,#a3203f 100%);--sh:#a3203f}
+.touch .stats .stat.neg b{color:#fff}
+.touch .stat .si{display:grid;position:relative;width:32px;height:32px;margin-bottom:9px;place-items:center;border-radius:11px;
+  background:#ffffff33;backdrop-filter:blur(4px);font-size:16px;animation:siBob 3.6s ease-in-out infinite}
+.touch .stat.rest .si{animation-delay:.8s}
+.touch .stat::before{content:'';position:absolute;right:-26px;bottom:-34px;width:96px;height:96px;border-radius:50%;
+  background:radial-gradient(circle,#ffffff40,transparent 70%);animation:glowPulse 4.5s ease-in-out infinite}
+.touch .stat::after{content:'';position:absolute;top:-20%;bottom:-20%;left:-60%;width:38%;
+  background:linear-gradient(100deg,transparent,#ffffff4d,transparent);transform:skewX(-20deg);
+  animation:statSheen 4.6s ease-in-out calc(1.2s + var(--k) * 1.1s) infinite}
+.touch .stat .sbar{display:block;height:5px;border-radius:99px;background:#ffffff40;margin-top:10px;overflow:hidden}
+.touch .stat .sbar i{display:block;height:100%;border-radius:99px;background:#fff;transition:width .9s cubic-bezier(.2,.8,.3,1)}
+.touch .stats.play .stat{animation:statIn .75s cubic-bezier(.2,.9,.25,1.12) calc(var(--k) * .13s) both}
+@keyframes statIn{from{opacity:0;transform:translateY(24px) scale(.9)}}
+@keyframes statSheen{0%{left:-60%}40%,100%{left:150%}}
+@keyframes siBob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(-6deg)}}
+@keyframes glowPulse{0%,100%{transform:scale(1);opacity:.7}50%{transform:scale(1.35);opacity:1}}
 
 /* donut */
 .dn{display:grid;grid-template-columns:168px 1fr;gap:20px;align-items:center}
@@ -247,7 +274,7 @@ nav button[aria-current=page]{color:var(--brand);background:#e3eef2}
 #dlg .dbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #dlg button{border-radius:12px;padding:13px;font-weight:700;cursor:pointer;min-height:48px;border:1.5px solid var(--line);background:#fff}
 #dlg #dlgYes{background:var(--warn);border-color:var(--warn);color:#fff}
-@media (prefers-reduced-motion:reduce){.bar i{transition:none}.touch .donut.play,.touch .donut.play .arc,.touch .donut.play .track{animation:none}}
+@media (prefers-reduced-motion:reduce){.touch .stat,.touch .stat::before,.touch .stat::after,.touch .stat .si,.touch .stats.play .stat{animation:none!important}.bar i{transition:none}.touch .donut.play,.touch .donut.play .arc,.touch .donut.play .track{animation:none}}
 </style>
 </head>
 <body>
@@ -328,9 +355,9 @@ nav button[aria-current=page]{color:var(--brand);background:#e3eef2}
             <div class="mini"><div class="n"><i style="background:var(--c2)"></i>Hendrik (suami)</div><b id="inSuami">Rp 0</b></div>
             <div class="mini"><div class="n"><i style="background:var(--c5)"></i>Noor (istri)</div><b id="inIstri">Rp 0</b></div>
           </div>
-          <div class="stats">
-            <div class="stat"><div class="n">Total pengeluaran</div><b id="outAll">Rp 0</b></div>
-            <div class="stat" id="sisaBox"><div class="n">Sisa dana</div><b id="sisaAll">Rp 0</b></div>
+          <div class="stats" id="stats">
+            <div class="stat out" style="--k:0"><span class="si" aria-hidden="true">🧾</span><div class="n">Total pengeluaran</div><b id="outAll">Rp 0</b><div class="sbar" aria-hidden="true"><i id="outBar"></i></div></div>
+            <div class="stat rest" id="sisaBox" style="--k:1"><span class="si" aria-hidden="true">💰</span><div class="n">Sisa dana</div><b id="sisaAll">Rp 0</b><div class="sbar" aria-hidden="true"><i id="restBar"></i></div></div>
           </div>
         </div>
 
@@ -559,6 +586,22 @@ function playDonut(){
   d.classList.remove('play'); void d.offsetWidth; d.classList.add('play');
   clearTimeout(playDonut.h); playDonut.h = setTimeout(() => d.classList.remove('play'), 1900);
 }
+function countUp(el){
+  const t0 = performance.now(), D = 950, to = () => Number(el.dataset.v) || 0;
+  const step = now => {
+    const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = k < 1 ? rp(to() * e) : rp(to());
+    if(k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function playStats(){
+  if(!isTouch) return;
+  const st = $('#stats'); if(!st) return;
+  st.classList.remove('play'); void st.offsetWidth; st.classList.add('play');
+  clearTimeout(playStats.h); playStats.h = setTimeout(() => st.classList.remove('play'), 1600);
+  if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){ countUp($('#outAll')); countUp($('#sisaAll')); }
+}
 function pickPos(i){
   selPos = (selPos === i) ? null : i;
   try{ if(navigator.vibrate) navigator.vibrate(8); }catch(e){}
@@ -587,6 +630,9 @@ function render(){
   $('#outAll').textContent = rp(spent);
   $('#sisaAll').textContent = rp(sisa);
   $('#sisaBox').classList.toggle('neg', sisa < 0);
+  $('#outAll').dataset.v = spent; $('#sisaAll').dataset.v = sisa;
+  $('#outBar').style.width = (total > 0 ? Math.min(100, spent / total * 100) : (spent > 0 ? 100 : 0)) + '%';
+  $('#restBar').style.width = (total > 0 ? Math.max(0, Math.min(100, sisa / total * 100)) : 0) + '%';
   if(selPos !== null && POS[selPos]){
     $('#donutLabel').textContent = POS[selPos].k;
     $('#donutTotal').textContent = rp(total * POS[selPos].p);
@@ -710,7 +756,7 @@ function setTab(t){
   document.querySelectorAll('nav button').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === t));
   document.querySelectorAll('nav button').forEach(b => { if(b.dataset.tab === t) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
   window.scrollTo(0,0);
-  if(t === 'ringkasan') playDonut();
+  if(t === 'ringkasan'){ playDonut(); playStats(); }
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 
