@@ -161,6 +161,28 @@ section{display:grid;gap:14px}
 @keyframes siBob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(-6deg)}}
 @keyframes glowPulse{0%,100%{transform:scale(1);opacity:.7}50%{transform:scale(1.35);opacity:1}}
 
+.rekap .tot{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.rekap .lb{font-size:13px;color:var(--ink2)}
+.rekap .tot b{display:block;font-family:var(--head);font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.12;color:var(--ok)}
+.rekap .tot b.neg{color:var(--warn)}
+.rekap .rkn{font-size:12px;font-weight:700;color:var(--brand);background:#e3eef2;border-radius:99px;padding:5px 10px;white-space:nowrap}
+.rekap .rkhint{font-size:12.5px;color:var(--ink2);margin:8px 0 6px}
+.rk{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 10px;margin:0 -10px;border-radius:12px;cursor:pointer;transition:background .15s,transform .15s;background-image:linear-gradient(var(--line),var(--line));background-size:calc(100% - 20px) 1px;background-repeat:no-repeat;background-position:center top}
+.rk:first-child{background-image:none}
+.rk:active{transform:scale(.985)}
+.rk.on,.rk.on + .rk{background-image:none}
+.rk.on{background-color:#eaf3f6}
+.rk .nm{font-weight:700;display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px}
+.rk .nm span{white-space:nowrap}
+.rk .nm em{font-style:normal;font-size:10.5px;font-weight:700;color:#fff;background:var(--brand2);border-radius:99px;padding:2px 8px}
+.rk .rg{font-size:12px;color:var(--ink2)}
+.rk .ar{text-align:right;font-family:var(--head);font-weight:800;font-size:16px;color:var(--ok)}
+.rk .ar.neg{color:var(--warn)}
+.rk .cum{text-align:right;font-size:12px;color:var(--ink2)}
+.rk .io{grid-column:1 / -1;display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--ink2);margin-top:4px}
+.rk .io b{color:var(--ink)}
+.rkmore{width:100%;margin-top:6px;padding:11px;border-radius:12px;border:1.5px dashed #b4cad2;background:#f4f9fa;color:var(--brand);font-weight:700;cursor:pointer}
+
 /* donut */
 .dn{display:grid;grid-template-columns:168px 1fr;gap:20px;align-items:center}
 .donut{position:relative;width:168px;height:168px;border-radius:50%;filter:drop-shadow(0 8px 10px #0f3d4a26)}
@@ -359,6 +381,16 @@ nav button[aria-current=page]{color:var(--brand);background:#e3eef2}
             <div class="stat out" style="--k:0"><span class="si" aria-hidden="true">🧾</span><div class="n">Total pengeluaran</div><b id="outAll">Rp 0</b><div class="sbar" aria-hidden="true"><i id="outBar"></i></div></div>
             <div class="stat rest" id="sisaBox" style="--k:1"><span class="si" aria-hidden="true">💰</span><div class="n">Sisa dana</div><b id="sisaAll">Rp 0</b><div class="sbar" aria-hidden="true"><i id="restBar"></i></div></div>
           </div>
+        </div>
+
+        <div class="card rekap">
+          <div class="tot">
+            <div><span class="lb">Sisa dana seluruh periode</span><b id="rkTotal">Rp 0</b></div>
+            <span class="rkn" id="rkCount"></span>
+          </div>
+          <div class="rkhint">Penghasilan dikurangi pengeluaran dari semua periode gajian. Ketuk satu periode untuk melihat rinciannya.</div>
+          <div id="rkList"></div>
+          <button class="rkmore hidden" id="rkMore"></button>
         </div>
 
         <div class="card">
@@ -668,7 +700,47 @@ function render(){
   }).join('');
 
   renderHistory(inn, out);
+  renderRekap(m);
 }
+
+/* rekap sisa dana semua periode */
+let rkAll = false;
+function renderRekap(selected){
+  const per = {};
+  const add = (r, k) => { if(!/^\d{4}-\d{2}-\d{2}/.test(r.Tanggal)) return; const p = periodKey(r.Tanggal); (per[p] = per[p] || {in:0, out:0})[k] += r.Jumlah; };
+  data.pemasukan.forEach(r => add(r, 'in'));
+  data.pengeluaran.forEach(r => add(r, 'out'));
+  const cur = periodKey(todayISO());
+  if(!per[cur]) per[cur] = {in:0, out:0};
+  const keys = Object.keys(per).sort();
+  let run = 0, totIn = 0, totOut = 0;
+  const rows = keys.map(k => { const p = per[k]; const sisa = p.in - p.out; run += sisa; totIn += p.in; totOut += p.out; return {k, ...p, sisa, run}; });
+  const total = totIn - totOut;
+  const tEl = $('#rkTotal'); tEl.textContent = rp(total); tEl.classList.toggle('neg', total < 0);
+  $('#rkCount').textContent = keys.length + ' periode';
+
+  const view = rows.slice().reverse();
+  const shown = rkAll ? view : view.slice(0, 6);
+  $('#rkList').innerHTML = shown.map(r => {
+    const [y, mo] = r.k.split('-').map(Number);
+    const nm = new Date(y, mo-1, CUT).toLocaleDateString('id-ID', {month:'long', year:'numeric'});
+    const rg = new Date(y, mo-1, CUT).toLocaleDateString('id-ID', {day:'numeric', month:'short'}) + ' – ' + new Date(y, mo, CUT-1).toLocaleDateString('id-ID', {day:'numeric', month:'short'});
+    return `<div class="rk ${r.k === selected ? 'on' : ''}" data-k="${r.k}" role="button" tabindex="0">
+      <div><div class="nm"><span>${nm}</span>${r.k === cur ? '<em>Berjalan</em>' : ''}</div><div class="rg">${rg}</div></div>
+      <div><div class="ar ${r.sisa < 0 ? 'neg' : ''}">${rp(r.sisa)}</div><div class="cum">Akumulasi ${rp(r.run)}</div></div>
+      <div class="io"><span>Masuk <b>${rp(r.in)}</b></span><span>Keluar <b>${rp(r.out)}</b></span></div>
+    </div>`;
+  }).join('');
+  const more = $('#rkMore');
+  more.classList.toggle('hidden', view.length <= 6);
+  more.textContent = rkAll ? 'Tampilkan lebih sedikit' : 'Lihat semua ' + view.length + ' periode';
+}
+$('#rkMore').onclick = () => { rkAll = !rkAll; render(); };
+$('#rkList').onclick = e => {
+  const r = e.target.closest('.rk'); if(!r) return;
+  $('#month').value = r.dataset.k; render(); window.scrollTo({top:0, behavior:'smooth'});
+};
+$('#rkList').onkeydown = e => { if(e.key === 'Enter' || e.key === ' '){ const r = e.target.closest('.rk'); if(r){ e.preventDefault(); r.click(); } } };
 
 function renderHistory(inn, out){
   let rows = [...inn.map(r => ({...r, t:'in'})), ...out.map(r => ({...r, t:'out'}))];
